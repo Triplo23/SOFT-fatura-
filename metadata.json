@@ -1,0 +1,6 @@
+{
+  "name": "SoftFatura",
+  "description": "Emissão rápida e segura de faturas e recibos eletrónicos em PDF com a marca Soft Tech.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

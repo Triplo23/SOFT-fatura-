@@ -1,0 +1,198 @@
+{
+  "entities": {
+    "Workspace": {
+      "title": "Workspace",
+      "description": "Shared company workspace holding the atomic sequential invoice counter and authorized operator UIDs.",
+      "type": "object",
+      "properties": {
+        "workspaceId": { "type": "string" },
+        "companyName": { "type": "string" },
+        "createdBy": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "lastSequence": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "workspaceId",
+        "companyName",
+        "createdBy",
+        "memberUids",
+        "lastSequence",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "WorkspaceMember": {
+      "title": "WorkspaceMember",
+      "description": "Authenticated operator profile within a shared workspace.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "displayName": { "type": "string" },
+        "contact": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "displayName", "createdAt", "updatedAt"]
+    },
+    "BusinessProfile": {
+      "title": "BusinessProfile",
+      "description": "Shared issuer company configuration and payment channels (IBAN, PayPay AO, Unitel Money).",
+      "type": "object",
+      "properties": {
+        "workspaceId": { "type": "string" },
+        "updatedByUserId": { "type": "string" },
+        "companyName": { "type": "string" },
+        "tagline": { "type": "string" },
+        "taxId": { "type": "string" },
+        "address": { "type": "string" },
+        "phone": { "type": "string" },
+        "email": { "type": "string" },
+        "website": { "type": "string" },
+        "currencyCode": {
+          "type": "string",
+          "enum": ["EUR", "AOA", "MZN", "BRL", "USD"]
+        },
+        "defaultTaxRatePercent": { "type": "integer" },
+        "defaultNotes": { "type": "string" },
+        "ibanNumber": { "type": "string" },
+        "payPayEntity": { "type": "string" },
+        "payPayReference": { "type": "string" },
+        "unitelEntity": { "type": "string" },
+        "unitelReference": { "type": "string" },
+        "showBrandLogo": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "workspaceId",
+        "updatedByUserId",
+        "companyName",
+        "currencyCode",
+        "defaultTaxRatePercent",
+        "showBrandLogo",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Client": {
+      "title": "Client",
+      "description": "Shared customer profile for rapid invoice and receipt generation.",
+      "type": "object",
+      "properties": {
+        "workspaceId": { "type": "string" },
+        "createdByUserId": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "name": { "type": "string" },
+        "taxId": { "type": "string" },
+        "email": { "type": "string" },
+        "phone": { "type": "string" },
+        "address": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["workspaceId", "createdByUserId", "memberUids", "name", "createdAt", "updatedAt"]
+    },
+    "ElectronicDocument": {
+      "title": "ElectronicDocument",
+      "description": "Issued electronic invoice or receipt with global sequence number, operator attribution, payment channel details, and SHA-256 integrity hash.",
+      "type": "object",
+      "properties": {
+        "workspaceId": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "issuedByUserId": { "type": "string" },
+        "issuedByName": { "type": "string" },
+        "docType": {
+          "type": "string",
+          "enum": ["FATURA", "FATURA_RECIBO", "RECIBO", "PROFORMA"]
+        },
+        "docNumber": { "type": "string" },
+        "sequenceNumber": { "type": "integer" },
+        "status": {
+          "type": "string",
+          "enum": ["PAGO", "PENDENTE", "ANULADO"]
+        },
+        "paymentMethod": {
+          "type": "string",
+          "enum": ["IBAN", "PAYPAY_AO", "UNITEL_MONEY", "TRANSFERENCIA", "NUMERARIO", "MULTIBANCO", "CARTAO", "OUTRO"]
+        },
+        "paymentDetails": { "type": "string" },
+        "currencyCode": {
+          "type": "string",
+          "enum": ["EUR", "AOA", "MZN", "BRL", "USD"]
+        },
+        "issuerName": { "type": "string" },
+        "issuerTagline": { "type": "string" },
+        "issuerTaxId": { "type": "string" },
+        "issuerAddress": { "type": "string" },
+        "issuerPhone": { "type": "string" },
+        "issuerEmail": { "type": "string" },
+        "clientId": { "type": "string" },
+        "clientName": { "type": "string" },
+        "clientTaxId": { "type": "string" },
+        "clientEmail": { "type": "string" },
+        "clientPhone": { "type": "string" },
+        "clientAddress": { "type": "string" },
+        "items": { "type": "array" },
+        "subtotalCents": { "type": "integer" },
+        "discountCents": { "type": "integer" },
+        "taxCents": { "type": "integer" },
+        "totalCents": { "type": "integer" },
+        "issuedDateIso": { "type": "string" },
+        "dueDateIso": { "type": "string" },
+        "notes": { "type": "string" },
+        "integrityHash": { "type": "string" },
+        "verificationCode": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "workspaceId",
+        "memberUids",
+        "issuedByUserId",
+        "issuedByName",
+        "docType",
+        "docNumber",
+        "sequenceNumber",
+        "status",
+        "paymentMethod",
+        "currencyCode",
+        "issuerName",
+        "clientName",
+        "items",
+        "subtotalCents",
+        "discountCents",
+        "taxCents",
+        "totalCents",
+        "issuedDateIso",
+        "integrityHash",
+        "verificationCode",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/workspaces/{workspaceId}": {
+      "schema": { "$ref": "#/entities/Workspace" },
+      "description": "Shared company workspace with atomic invoice sequence counter."
+    },
+    "/workspaces/{workspaceId}/members/{memberId}": {
+      "schema": { "$ref": "#/entities/WorkspaceMember" },
+      "description": "Operator profile per authenticated user inside the workspace."
+    },
+    "/workspaces/{workspaceId}/profile/{profileId}": {
+      "schema": { "$ref": "#/entities/BusinessProfile" },
+      "description": "Shared company business profile and payment channels."
+    },
+    "/workspaces/{workspaceId}/clients/{clientId}": {
+      "schema": { "$ref": "#/entities/Client" },
+      "description": "Shared saved customer records."
+    },
+    "/workspaces/{workspaceId}/documents/{documentId}": {
+      "schema": { "$ref": "#/entities/ElectronicDocument" },
+      "description": "Shared sequential electronic invoices and receipts."
+    }
+  }
+}

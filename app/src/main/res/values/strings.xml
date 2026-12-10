@@ -1,0 +1,12 @@
+<resources>
+    <string name="app_name">SoftFatura</string>
+    <string name="brand_logo_desc">Logótipo da Soft Tech Soluções gráficas e design gráfico</string>
+    <string name="nav_documents">Documentos</string>
+    <string name="nav_clients">Clientes</string>
+    <string name="nav_company">Empresa</string>
+    <string name="sign_in_google">Entrar com o Google</string>
+    <string name="sign_out">Terminar sessão</string>
+    <string name="new_document_fab">Nova Fatura / Recibo</string>
+    <string name="share_pdf_title">Partilhar documento PDF</string>
+    <string name="no_share_app">Nenhuma aplicação disponível para abrir ou partilhar PDF.</string>
+</resources>

@@ -1,0 +1,349 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net: Default-deny everything unless explicitly allowed below
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- GLOBAL HARDENED HELPERS ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isWorkspaceMember(workspaceId) {
+      return isSignedIn() &&
+             exists(/databases/$(database)/documents/workspaces/$(workspaceId)) &&
+             request.auth.uid in get(/databases/$(database)/documents/workspaces/$(workspaceId)).data.memberUids;
+    }
+
+    function isValidCurrency(code) {
+      return code in ['EUR', 'AOA', 'MZN', 'BRL', 'USD'];
+    }
+
+    function isValidDocType(t) {
+      return t in ['FATURA', 'FATURA_RECIBO', 'RECIBO', 'PROFORMA'];
+    }
+
+    function isValidStatus(s) {
+      return s in ['PAGO', 'PENDENTE', 'ANULADO'];
+    }
+
+    function isValidPaymentMethod(m) {
+      return m in ['IBAN', 'PAYPAY_AO', 'UNITEL_MONEY', 'TRANSFERENCIA', 'NUMERARIO', 'MULTIBANCO', 'CARTAO', 'OUTRO'];
+    }
+
+    function isValidMemberList(listVal) {
+      return listVal is list &&
+             listVal.size() >= 1 &&
+             listVal.size() <= 50 &&
+             listVal[0] is string;
+    }
+
+    // --- ENTITY VALIDATION HELPERS ---
+    function isValidWorkspace(data, workspaceId) {
+      return data.workspaceId == workspaceId &&
+             data.companyName is string && data.companyName.size() >= 2 && data.companyName.size() <= 120 &&
+             data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128 &&
+             isValidMemberList(data.memberUids) &&
+             data.lastSequence is int && data.lastSequence >= 0 && data.lastSequence <= 9999999 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidWorkspaceMember(data, memberId) {
+      return data.userId == memberId &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100 &&
+             (!('contact' in data) || (data.contact is string && data.contact.size() <= 120)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidBusinessProfile(data, workspaceId) {
+      return data.workspaceId == workspaceId &&
+             data.updatedByUserId is string && data.updatedByUserId.size() >= 1 && data.updatedByUserId.size() <= 128 &&
+             data.companyName is string && data.companyName.size() >= 2 && data.companyName.size() <= 120 &&
+             (!('tagline' in data) || (data.tagline is string && data.tagline.size() <= 160)) &&
+             (!('taxId' in data) || (data.taxId is string && data.taxId.size() <= 40)) &&
+             (!('address' in data) || (data.address is string && data.address.size() <= 250)) &&
+             (!('phone' in data) || (data.phone is string && data.phone.size() <= 40)) &&
+             (!('email' in data) || (data.email is string && data.email.size() <= 120)) &&
+             (!('website' in data) || (data.website is string && data.website.size() <= 120)) &&
+             data.currencyCode is string && isValidCurrency(data.currencyCode) &&
+             data.defaultTaxRatePercent is int && data.defaultTaxRatePercent >= 0 && data.defaultTaxRatePercent <= 100 &&
+             (!('defaultNotes' in data) || (data.defaultNotes is string && data.defaultNotes.size() <= 500)) &&
+             (!('ibanNumber' in data) || (data.ibanNumber is string && data.ibanNumber.size() <= 80)) &&
+             (!('payPayEntity' in data) || (data.payPayEntity is string && data.payPayEntity.size() <= 40)) &&
+             (!('payPayReference' in data) || (data.payPayReference is string && data.payPayReference.size() <= 40)) &&
+             (!('unitelEntity' in data) || (data.unitelEntity is string && data.unitelEntity.size() <= 40)) &&
+             (!('unitelReference' in data) || (data.unitelReference is string && data.unitelReference.size() <= 40)) &&
+             data.showBrandLogo is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidClient(data, workspaceId) {
+      return data.workspaceId == workspaceId &&
+             data.createdByUserId is string && data.createdByUserId.size() >= 1 && data.createdByUserId.size() <= 128 &&
+             isValidMemberList(data.memberUids) &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+             (!('taxId' in data) || (data.taxId is string && data.taxId.size() <= 40)) &&
+             (!('email' in data) || (data.email is string && data.email.size() <= 120)) &&
+             (!('phone' in data) || (data.phone is string && data.phone.size() <= 40)) &&
+             (!('address' in data) || (data.address is string && data.address.size() <= 250)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidElectronicDocument(data, workspaceId) {
+      return data.workspaceId == workspaceId &&
+             isValidMemberList(data.memberUids) &&
+             data.issuedByUserId is string && data.issuedByUserId.size() >= 1 && data.issuedByUserId.size() <= 128 &&
+             data.issuedByName is string && data.issuedByName.size() >= 1 && data.issuedByName.size() <= 100 &&
+             data.docType is string && isValidDocType(data.docType) &&
+             data.docNumber is string && data.docNumber.size() >= 3 && data.docNumber.size() <= 40 &&
+             data.sequenceNumber is int && data.sequenceNumber >= 1 && data.sequenceNumber <= 9999999 &&
+             data.status is string && isValidStatus(data.status) &&
+             data.paymentMethod is string && isValidPaymentMethod(data.paymentMethod) &&
+             (!('paymentDetails' in data) || (data.paymentDetails is string && data.paymentDetails.size() <= 400)) &&
+             data.currencyCode is string && isValidCurrency(data.currencyCode) &&
+             data.issuerName is string && data.issuerName.size() >= 1 && data.issuerName.size() <= 120 &&
+             (!('issuerTagline' in data) || (data.issuerTagline is string && data.issuerTagline.size() <= 160)) &&
+             (!('issuerTaxId' in data) || (data.issuerTaxId is string && data.issuerTaxId.size() <= 40)) &&
+             (!('issuerAddress' in data) || (data.issuerAddress is string && data.issuerAddress.size() <= 250)) &&
+             (!('issuerPhone' in data) || (data.issuerPhone is string && data.issuerPhone.size() <= 40)) &&
+             (!('issuerEmail' in data) || (data.issuerEmail is string && data.issuerEmail.size() <= 120)) &&
+             (!('clientId' in data) || (data.clientId is string && data.clientId.size() <= 128)) &&
+             data.clientName is string && data.clientName.size() >= 1 && data.clientName.size() <= 120 &&
+             (!('clientTaxId' in data) || (data.clientTaxId is string && data.clientTaxId.size() <= 40)) &&
+             (!('clientEmail' in data) || (data.clientEmail is string && data.clientEmail.size() <= 120)) &&
+             (!('clientPhone' in data) || (data.clientPhone is string && data.clientPhone.size() <= 40)) &&
+             (!('clientAddress' in data) || (data.clientAddress is string && data.clientAddress.size() <= 250)) &&
+             data.items is list && data.items.size() >= 1 && data.items.size() <= 50 && data.items[0] is map &&
+             data.subtotalCents is int && data.subtotalCents >= 0 &&
+             data.discountCents is int && data.discountCents >= 0 &&
+             data.taxCents is int && data.taxCents >= 0 &&
+             data.totalCents is int && data.totalCents >= 0 &&
+             data.issuedDateIso is string && data.issuedDateIso.size() >= 8 && data.issuedDateIso.size() <= 20 &&
+             (!('dueDateIso' in data) || (data.dueDateIso is string && data.dueDateIso.size() <= 20)) &&
+             (!('notes' in data) || (data.notes is string && data.notes.size() <= 500)) &&
+             data.integrityHash is string && data.integrityHash.size() >= 16 && data.integrityHash.size() <= 128 &&
+             data.verificationCode is string && data.verificationCode.size() >= 6 && data.verificationCode.size() <= 32 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    // --- WORKSPACE ROOT & ATOMIC SEQUENCE COUNTER ---
+    match /workspaces/{workspaceId} {
+      // Non-PII workspace anchor: get allowed for signed-in users joining via workspaceId; list restricted to members
+      allow get: if isSignedIn() && isValidId(workspaceId);
+      allow list: if isSignedIn() && request.auth.uid in existing().memberUids;
+
+      allow create: if isSignedIn() &&
+                       isValidId(workspaceId) &&
+                       incoming().createdBy == request.auth.uid &&
+                       request.auth.uid in incoming().memberUids &&
+                       incoming().lastSequence == 0 &&
+                       incoming().keys().hasAll([
+                         'workspaceId', 'companyName', 'createdBy', 'memberUids',
+                         'lastSequence', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'workspaceId', 'companyName', 'createdBy', 'memberUids',
+                         'lastSequence', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidWorkspace(incoming(), workspaceId);
+
+      // Action-based update:
+      // 1) Operator joins workspace (adds own uid to memberUids)
+      // 2) Existing member increments sequence counter strictly by +1 inside atomic transaction
+      allow update: if isSignedIn() &&
+                       isValidId(workspaceId) &&
+                       isValidWorkspace(incoming(), workspaceId) &&
+                       incoming().workspaceId == existing().workspaceId &&
+                       incoming().createdBy == existing().createdBy &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         (
+                           incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'updatedAt']) &&
+                           incoming().memberUids.hasAll(existing().memberUids) &&
+                           request.auth.uid in incoming().memberUids &&
+                           incoming().memberUids.size() <= existing().memberUids.size() + 1
+                         ) ||
+                         (
+                           request.auth.uid in existing().memberUids &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['lastSequence', 'updatedAt']) &&
+                           incoming().lastSequence == existing().lastSequence + 1
+                         )
+                       );
+
+      allow delete: if false;
+
+      // --- WORKSPACE OPERATORS / MEMBERS ---
+      match /members/{memberId} {
+        allow get: if isWorkspaceMember(workspaceId) && isValidId(memberId);
+        allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+
+        allow create: if isWorkspaceMember(workspaceId) &&
+                         isValidId(memberId) &&
+                         request.auth.uid == memberId &&
+                         incoming().keys().hasAll(['userId', 'displayName', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'displayName', 'contact', 'createdAt', 'updatedAt']) &&
+                         isValidWorkspaceMember(incoming(), memberId);
+
+        allow update: if isWorkspaceMember(workspaceId) &&
+                         isValidId(memberId) &&
+                         request.auth.uid == memberId &&
+                         isValidWorkspaceMember(incoming(), memberId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'contact', 'updatedAt']);
+
+        allow delete: if isSignedIn() && request.auth.uid == memberId;
+      }
+
+      // --- SHARED COMPANY PROFILE & PAYMENT CHANNELS ---
+      match /profile/{profileId} {
+        allow get: if isWorkspaceMember(workspaceId) && isValidId(profileId);
+        allow list: if false;
+
+        allow create: if isWorkspaceMember(workspaceId) &&
+                         isValidId(profileId) &&
+                         incoming().updatedByUserId == request.auth.uid &&
+                         incoming().keys().hasAll([
+                           'workspaceId', 'updatedByUserId', 'companyName', 'currencyCode',
+                           'defaultTaxRatePercent', 'showBrandLogo', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'workspaceId', 'updatedByUserId', 'companyName', 'tagline', 'taxId',
+                           'address', 'phone', 'email', 'website', 'currencyCode',
+                           'defaultTaxRatePercent', 'defaultNotes', 'ibanNumber',
+                           'payPayEntity', 'payPayReference', 'unitelEntity', 'unitelReference',
+                           'showBrandLogo', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidBusinessProfile(incoming(), workspaceId);
+
+        allow update: if isWorkspaceMember(workspaceId) &&
+                         isValidId(profileId) &&
+                         incoming().updatedByUserId == request.auth.uid &&
+                         isValidBusinessProfile(incoming(), workspaceId) &&
+                         incoming().workspaceId == existing().workspaceId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'updatedByUserId', 'companyName', 'tagline', 'taxId', 'address',
+                           'phone', 'email', 'website', 'currencyCode', 'defaultTaxRatePercent',
+                           'defaultNotes', 'ibanNumber', 'payPayEntity', 'payPayReference',
+                           'unitelEntity', 'unitelReference', 'showBrandLogo', 'updatedAt'
+                         ]);
+
+        allow delete: if false;
+      }
+
+      // --- SHARED CLIENTS DIRECTORY ---
+      match /clients/{clientId} {
+        allow get: if isWorkspaceMember(workspaceId) && isValidId(clientId);
+        allow list: if isSignedIn() && request.auth.uid in resource.data.memberUids;
+
+        allow create: if isWorkspaceMember(workspaceId) &&
+                         isValidId(clientId) &&
+                         incoming().createdByUserId == request.auth.uid &&
+                         request.auth.uid in incoming().memberUids &&
+                         incoming().keys().hasAll([
+                           'workspaceId', 'createdByUserId', 'memberUids', 'name', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'workspaceId', 'createdByUserId', 'memberUids', 'name',
+                           'taxId', 'email', 'phone', 'address', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidClient(incoming(), workspaceId);
+
+        allow update: if isWorkspaceMember(workspaceId) &&
+                         isValidId(clientId) &&
+                         isValidClient(incoming(), workspaceId) &&
+                         incoming().workspaceId == existing().workspaceId &&
+                         incoming().createdByUserId == existing().createdByUserId &&
+                         incoming().createdAt == existing().createdAt &&
+                         (
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'name', 'taxId', 'email', 'phone', 'address', 'memberUids', 'updatedAt'
+                           ])
+                         );
+
+        allow delete: if isWorkspaceMember(workspaceId) && isValidId(clientId);
+      }
+
+      // --- SHARED SEQUENTIAL ELECTRONIC INVOICES & RECEIPTS ---
+      match /documents/{documentId} {
+        allow get: if isWorkspaceMember(workspaceId) && isValidId(documentId);
+        allow list: if isSignedIn() && request.auth.uid in resource.data.memberUids;
+
+        // Enforce sequential counter alignment via parent workspace state + unique seq_<n> doc ID!
+        allow create: if isWorkspaceMember(workspaceId) &&
+                         isValidId(documentId) &&
+                         documentId == 'seq_' + string(incoming().sequenceNumber) &&
+                         incoming().issuedByUserId == request.auth.uid &&
+                         request.auth.uid in incoming().memberUids &&
+                         incoming().sequenceNumber == getAfter(/databases/$(database)/documents/workspaces/$(workspaceId)).data.lastSequence &&
+                         incoming().keys().hasAll([
+                           'workspaceId', 'memberUids', 'issuedByUserId', 'issuedByName',
+                           'docType', 'docNumber', 'sequenceNumber', 'status',
+                           'paymentMethod', 'currencyCode', 'issuerName', 'clientName', 'items',
+                           'subtotalCents', 'discountCents', 'taxCents', 'totalCents',
+                           'issuedDateIso', 'integrityHash', 'verificationCode', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'workspaceId', 'memberUids', 'issuedByUserId', 'issuedByName',
+                           'docType', 'docNumber', 'sequenceNumber', 'status',
+                           'paymentMethod', 'paymentDetails', 'currencyCode',
+                           'issuerName', 'issuerTagline', 'issuerTaxId', 'issuerAddress', 'issuerPhone', 'issuerEmail',
+                           'clientId', 'clientName', 'clientTaxId', 'clientEmail', 'clientPhone', 'clientAddress',
+                           'items', 'subtotalCents', 'discountCents', 'taxCents', 'totalCents',
+                           'issuedDateIso', 'dueDateIso', 'notes', 'integrityHash', 'verificationCode',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidElectronicDocument(incoming(), workspaceId);
+
+        // Terminal State Locking: ANULADO cannot be edited. Immutable sequenceNumber, docNumber, issuedByUserId/Name!
+        allow update: if isWorkspaceMember(workspaceId) &&
+                         isValidId(documentId) &&
+                         isValidElectronicDocument(incoming(), workspaceId) &&
+                         incoming().workspaceId == existing().workspaceId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().issuedByUserId == existing().issuedByUserId &&
+                         incoming().issuedByName == existing().issuedByName &&
+                         incoming().docType == existing().docType &&
+                         incoming().docNumber == existing().docNumber &&
+                         incoming().sequenceNumber == existing().sequenceNumber &&
+                         incoming().integrityHash == existing().integrityHash &&
+                         incoming().verificationCode == existing().verificationCode &&
+                         (
+                           (
+                             existing().status != 'ANULADO' &&
+                             incoming().diff(existing()).affectedKeys().hasOnly([
+                               'status', 'paymentMethod', 'paymentDetails', 'notes', 'updatedAt'
+                             ])
+                           ) ||
+                           (
+                             incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'updatedAt']) &&
+                             incoming().memberUids.hasAll(existing().memberUids)
+                           )
+                         );
+
+        allow delete: if isWorkspaceMember(workspaceId) && isValidId(documentId);
+      }
+    }
+  }
+}
